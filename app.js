@@ -106,7 +106,7 @@ function ecranCourses() {
     attendus.length > 0 && el('div', { className: 'avance' }, el('strong', {}, `${pris.length} sur ${attendus.length} dans le chariot`), el('progress', { max: attendus.length, value: pris.length, 'aria-label': 'Produits dans le chariot' })),
     el('div', { className: 'magasin' }, champ('Magasin', choix(optionsEnseigne('Toutes les enseignes'), magasin || '', (v) => { magasin = v || null; try { sessionStorage.setItem('courses-premium.magasin', v); } catch { /* idem */ } afficher(); }, { k: 'Magasin' })),
       boutonIcone('magasin', 'Gérer les enseignes', feuilleEnseignes)),
-    restants.length > 0 && el('p', { className: 'note' }, 'Touchez « + g, kg, L, pièce » pour noter une quantité. Glisser le produit vers la droite marche aussi.'),
+    restants.length > 0 && el('p', { className: 'note' }, 'Touchez « + g, kg, L, pack, pièce » pour noter une quantité. Glisser le produit vers la droite marche aussi.'),
     autres > 0 && el('p', { className: 'note' }, autres === 1 ? '1 produit est prévu dans une autre enseigne, indiquée en rouge.' : `${autres} produits sont prévus dans d'autres enseignes, indiquées en rouge.`),
     !liste.length && el('p', { className: 'vide' }, el('strong', {}, 'Rien à acheter'), 'Indiquez ce qui manque dans Placards, prévoyez vos repas dans Menus, ou touchez le micro et dites par exemple « Carrefour, pain, lait ».'),
     ...RAYONS.map((r) => { const l = restants.filter((p) => p.rayon === r.id); return l.length > 0 && blocRayon(r, l.map(ligne)); }),
@@ -134,7 +134,7 @@ function ligneCourse(p, besoins) {
   const regler = (n) => () => { L.regler(p, n, magasin); changer(); };
   const moins = boutonIcone('moins', 'Moins de ' + p.nom, regler(-1)), plus = boutonIcone('plus', 'Plus de ' + p.nom, regler(1)); moins.disabled = p.nombre <= 0; plus.disabled = p.nombre >= L.MAX;
   const mesureDite = p.quantite || (p.nombre > 1 ? `${p.nombre} pièces` : '');
-  const poids = el('button', { type: 'button', className: 'poids' + (mesureDite ? ' mis' : ''), k: 'poids ' + p.id, 'aria-label': `Poids, volume ou pièces de ${p.nom}` + (mesureDite ? ` : ${mesureDite}` : ''), onclick: () => feuilleProduit(p, true) }, mesureDite || '+ g, kg, L, pièce');
+  const poids = el('button', { type: 'button', className: 'poids' + (mesureDite ? ' mis' : ''), k: 'poids ' + p.id, 'aria-label': `Poids, volume, packs ou pièces de ${p.nom}` + (mesureDite ? ` : ${mesureDite}` : ''), onclick: () => feuilleProduit(p, true) }, mesureDite || '+ g, kg, L, pack, pièce');
   return glissiere(p, haut, poids, el('div', { className: 'rang bas' }, s, el('div', { className: 'nombre' }, moins, el('output', { 'aria-label': `Quantité de ${p.nom} : ${p.nombre}` }, String(p.nombre)), plus)));
 }
 /* Glisser une ligne vers la droite ouvre sa fiche. Le bouton « ⋯ » mène au même endroit. */
@@ -270,9 +270,10 @@ function feuilleProduit(p, versPoids = false) {
   const f = feuille(p ? 'Produit' : 'Nouveau produit', { fermer: 'Annuler', valider: () => {
     if (!nom.value.trim()) { err.textContent = 'Écrivez un nom.'; return; }
     if (existe(nom.value, v.id)) { err.textContent = 'Un produit porte déjà ce nom.'; return; }
-    const m = mesure.value.trim().replace('.', ',');
+    const m = mesure.value.trim().replace('.', ',') || (p && unite === 'pack' ? '1' : '');
     if (m && !/^\d+(,\d+)?$/.test(m)) { err.textContent = 'Quantité : écrivez un nombre, par exemple 500 ou 1,5.'; f.corps.scrollTop = 0; return; }
     const pieces = p && unite === PIECE; if (pieces && m && !(/^\d+$/.test(m) && +m >= 1 && +m <= L.MAX)) { err.textContent = `Pièces : écrivez un nombre entier, de 1 à ${L.MAX}.`; f.corps.scrollTop = 0; return; }
+    if (p && unite === 'pack' && !/^[1-9]\d*$/.test(m)) { err.textContent = 'Packs : écrivez un nombre entier, à partir de 1.'; f.corps.scrollTop = 0; return; }
     if (pieces) n = Number(m) || 1;
     Object.assign(v, { nom: nom.value.trim(), rayon, enseigne: enseigne || null, nombre: n, quantite: L.ecrireQuantite(pieces ? '' : m, unite, quantite.value.trim()) }); if (!p) d.produits.push(v); garder(); f.fin();
   } });
