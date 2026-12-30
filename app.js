@@ -196,7 +196,11 @@ function feuilleDictee() {
   const exclus = new Set(), arreter = (message) => { const s = session; session = null; clearTimeout(garde); try { s?.abort(); } catch { /* déjà arrêtée */ } montrerEtat(message); };
   const f = feuille('Dicter mes courses', { fermer: 'Annuler', classe: 'dictee', apres: () => { arreter(); visualViewport?.removeEventListener('resize', caler); visualViewport?.removeEventListener('scroll', caler); } });
   const etat = el('p', { className: 'etat', role: 'status' }), micro = el('button', { type: 'button', className: 'micro', onclick: () => (session ? arreter() : ecouter()) });
-  const texte = el('textarea', { rows: 2, placeholder: 'Carrefour, pain, deux laits, Lidl, tomates…', 'aria-label': 'Ce que vous avez dit', maxLength: 2000, autocomplete: 'off', oninput: () => { if (session) arreter(); lire(); } });
+  const texte = el('textarea', { rows: 2, placeholder: 'Carrefour, pain, deux laits, Lidl, tomates…', 'aria-label': 'Ce que vous avez dit', maxLength: 20000, autocomplete: 'off', oninput: () => { if (session) arreter(); lire(); } });
+  /* Les conversations autour du téléphone ne s'affichent pas : le texte entendu est masqué, seuls les produits reconnus se voient. */
+  let masque = IOS || !!Ecoute;
+  const voile = el('p', { className: 'voile', 'aria-hidden': 'true' }, 'Seuls vos produits s’affichent'), saisie = el('div', { className: 'saisie' }, texte, voile);
+  const montrerTexte = bouton('', () => { masque = !masque; lire(); if (!masque) texte.focus(); });
   const vu = el('div'), valider = bouton('Ajouter', () => { Dictee.ajouter(d, vus, magasin); const n = vus.length; onglet = 'courses'; garder(); f.fin(); bulle(n > 1 ? `${n} produits ajoutés` : '1 produit ajouté'); }, { className: 'fort' });
   /* Le clavier recouvre le bas de l'écran : la feuille s'arrête juste au-dessus. */
   function caler() { const v = visualViewport; f.corps.parentNode.style.setProperty('--clavier', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); }
@@ -211,7 +215,8 @@ function feuilleDictee() {
       return el('li', { className: 'rang' }, el('div', { className: 'reconnu' }, pastille(x), el('span', {}, el('span', { className: 'nom' }, a.nom + (a.quantite ? `, ${a.quantite}` : a.nombre > 1 ? ` × ${a.nombre}` : '')), el('small', {}, x.titre + (lieu ? ' · ' + lieu : '')))),
         boutonIcone('corbeille', 'Ne pas ajouter ' + a.nom, () => { exclus.add(a.cle); lire(); }, 'rouge')); })),
       texte.value.trim() && !vus.length && el('p', { className: 'note' }, 'Aucun produit reconnu pour le moment.'),
-      r.ignores.length > 0 && el('p', { className: 'note' }, 'Mots ignorés : ' + r.ignores.join(', ')));
+      !masque && r.ignores.length > 0 && el('p', { className: 'note' }, 'Mots ignorés : ' + r.ignores.join(', ')));
+    saisie.classList.toggle('masque', masque && texte.value !== ''); montrerTexte.textContent = masque ? 'Voir ou corriger le texte' : 'Masquer le texte'; montrerTexte.hidden = !texte.value.trim();
     valider.disabled = !vus.length; valider.textContent = vus.length > 1 ? `Ajouter ${vus.length} produits` : vus.length ? 'Ajouter 1 produit' : 'Ajouter';
   }
   function ecouter() {
@@ -225,7 +230,7 @@ function feuilleDictee() {
     session = s; garde = setTimeout(() => { if (session === s) arreter("Je n'entends rien." + SECOURS); }, ATTENTE);
     try { s.start(); montrerEtat(); } catch { session = null; clearTimeout(garde); montrerEtat("La dictée n'a pas démarré." + SECOURS); }
   }
-  f.corps.append(el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat), texte, vu, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
+  f.corps.append(el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat), saisie, vu, montrerTexte, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
   f.corps.after(el('footer', {}, valider)); lire(); visualViewport?.addEventListener('resize', caler); visualViewport?.addEventListener('scroll', caler); ecouter(); if (!session && !etat.textContent) montrerEtat();
 }
 

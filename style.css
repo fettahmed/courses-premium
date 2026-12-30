@@ -79,3 +79,5 @@ li:has(>.glissiere){padding:0}.glissiere{position:relative;overflow:hidden;backg
 .glissiere,.glissiere *,#onglets,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .poids{display:block;min-height:48px;margin:0 0 8px 42px;padding:6px 16px;border:2px dashed var(--c);border-radius:24px;background:none;color:var(--c);font-size:16px}.poids.mis{border-style:solid;background:var(--c);color:var(--sur)}
 .carte .segments button{flex:1 1 auto;padding:6px 2px;overflow-wrap:normal}
+.saisie{position:relative}.voile{display:none}.masque textarea{color:transparent;-webkit-text-fill-color:transparent;field-sizing:fixed;height:52px;overflow:hidden}.masque textarea::selection{background:transparent}
+.masque .voile{display:flex;align-items:center;position:absolute;inset:0;margin:0;padding:0 13px;color:var(--gris);pointer-events:none}.saisie~button{margin-top:12px}.dictee [hidden]{display:none}

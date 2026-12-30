@@ -56,9 +56,12 @@ const Dictee = {
         else if (Object.hasOwn(NOMBRES, m)) { nombre = NOMBRES[m]; unite = ''; }
         else if (m === 'cent') nombre = (nombre || 1) * 100;
         else if (m === 'douzaine') nombre = (nombre || 1) * 12;
-        else if (m === 'demi') nombre = 0.5;
+        else if (m === 'demi') nombre = nombre !== null && unite ? nombre + 0.5 : 0.5;
         else if (nombre !== null && !unite && Object.hasOwn(UNITES, m)) unite = UNITES[m];
-        else if (!MUETS.has(m)) ignores.push(m);
+        else if (!MUETS.has(m)) {
+          /* Un mot de conversation coupe la quantité : « il est cinq heures, du lait » ne veut pas dire 5 laits. */
+          ignores.push(m); if (!ADJECTIFS.has(m)) { nombre = null; unite = ''; }
+        }
       }
     }
     /* Cité deux fois : une seule ligne, la dernière précision l'emporte. */
@@ -89,4 +92,5 @@ const Dictee = {
 const parMot = (o) => Object.fromEntries(Object.entries(o).map(([m, v]) => [Dictee.racine(m), v]));
 const NOMBRES = parMot({ un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20 });
 const UNITES = parMot({ kg: 'kg', kilo: 'kg', kilos: 'kg', g: 'g', gramme: 'g', grammes: 'g', l: 'L', litre: 'L', litres: 'L', cl: 'cl', ml: 'ml' });
+const ADJECTIFS = new Set('gros grosse grosses grand grande grands grandes petit petite petits petites beau beaux belle belles bon bonne bons bonnes frais fraiche fraiches bio nouveau nouvelle autre autres'.split(' ').map(Dictee.racine));
 const MUETS = new Set('piece pieces de a le la les l et en chez pour avec puis ensuite aussi il me faut faudrait je j ai besoin veux voudrais prendre prends acheter achete ajoute ajouter mets mettre euh alors donc mais paquet paquets boite boites bouteille bouteilles pack packs sachet sachets pot pots brique briques barquette plaquette tranche tranches morceau rayon magasin liste course courses kg kilo g l litre'.split(' ').map(Dictee.racine));

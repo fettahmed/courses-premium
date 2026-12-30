@@ -1,5 +1,5 @@
 /* La version est écrite par outils/publier.sh. Tout fichier de l'appli doit être dans FICHIERS, sinon il manque hors réseau. */
-const VERSION = 'courses-premium-v8be884a5a1';
+const VERSION = 'courses-premium-v8a3acf3e42';
 const FICHIERS = ['./', 'index.html', 'style.css', 'exemples.js', 'logique.js', 'lexique.js', 'dictee.js', 'app.js', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 /* Le cache est commun à toutes les applis du compte : n'effacer que les siens. */
