@@ -70,7 +70,7 @@ const Dictee = {
       const b = uniques.get(a.cle); if (!b) { uniques.set(a.cle, a); continue; }
       if (a.enseigne) b.enseigne = a.enseigne; if (a.nombre !== null) { b.nombre = a.nombre; b.quantite = a.quantite; }
     }
-    return { articles: [...uniques.values()], ignores: [...new Set(ignores)] };
+    return { articles: [...uniques.values()], magasin, ignores: [...new Set(ignores)] };
   },
 
   /* Met les articles sur la liste. Crée les produits et enseignes qui manquent. */

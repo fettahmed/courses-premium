@@ -199,7 +199,7 @@ function feuilleDictee() {
   const texte = el('textarea', { rows: 2, placeholder: 'Carrefour, pain, deux laits, Lidl, tomates…', 'aria-label': 'Ce que vous avez dit', maxLength: 20000, autocomplete: 'off', oninput: () => { if (session) arreter(); lire(); } });
   /* Les conversations autour du téléphone ne s'affichent pas : le texte entendu est masqué, seuls les produits reconnus se voient. */
   let masque = IOS || !!Ecoute;
-  const voile = el('p', { className: 'voile', 'aria-hidden': 'true' }, 'Seuls vos produits s’affichent'), saisie = el('div', { className: 'saisie' }, texte, voile);
+  const voile = el('p', { className: 'voile', 'aria-hidden': 'true' }, ''), saisie = el('div', { className: 'saisie' }, texte, voile);
   const montrerTexte = bouton('', () => { masque = !masque; lire(); if (!masque) texte.focus(); });
   const vu = el('div'), valider = bouton('Ajouter', () => { Dictee.ajouter(d, vus, magasin); const n = vus.length; onglet = 'courses'; garder(); f.fin(); bulle(n > 1 ? `${n} produits ajoutés` : '1 produit ajouté'); }, { className: 'fort' });
   /* Le clavier recouvre le bas de l'écran : la feuille s'arrête juste au-dessus. */
@@ -209,6 +209,13 @@ function feuilleDictee() {
     if (IOS) { etat.textContent = 'Touchez le micro 🎤 du clavier, puis parlez.'; return; }
     etat.textContent = message || (session ? 'Je vous écoute…' : texte.value ? 'Touchez le micro pour continuer.' : 'Touchez le micro et parlez.');
   }
+  /* Ce que montre la case : les courses comprises, magasin par magasin, jamais la phrase entendue. */
+  function resume(dernier) {
+    const groupes = new Map();
+    for (const a of vus) { const m = a.enseigne?.nom || ''; groupes.set(m, [...(groupes.get(m) || []), a.nom + (a.quantite ? ` ${a.quantite}` : a.nombre > 1 ? ` × ${a.nombre}` : '')]); }
+    if (dernier && !groupes.has(dernier.nom)) groupes.set(dernier.nom, []);
+    return [...groupes].map(([m, l]) => (m ? m + ' : ' : '') + (l.join(', ') || '…')).join(' · ') || 'Dites un magasin ou un produit…';
+  }
   function lire() {
     const r = Dictee.analyser(texte.value, d); vus = r.articles.filter((a) => !exclus.has(a.cle));
     remplir(vu, vus.length > 0 && el('ul', {}, vus.map((a) => { const x = RAYONS.find((y) => y.id === a.rayon), lieu = a.enseigne?.nom || (magasin && !d.produits.find((p) => p.id === a.id)?.enseigne ? nomEnseigne(magasin) : '');
@@ -216,7 +223,7 @@ function feuilleDictee() {
         boutonIcone('corbeille', 'Ne pas ajouter ' + a.nom, () => { exclus.add(a.cle); lire(); }, 'rouge')); })),
       texte.value.trim() && !vus.length && el('p', { className: 'note' }, 'Aucun produit reconnu pour le moment.'),
       !masque && r.ignores.length > 0 && el('p', { className: 'note' }, 'Mots ignorés : ' + r.ignores.join(', ')));
-    saisie.classList.toggle('masque', masque && texte.value !== ''); montrerTexte.textContent = masque ? 'Voir ou corriger le texte' : 'Masquer le texte'; montrerTexte.hidden = !texte.value.trim();
+    voile.textContent = resume(r.magasin); saisie.classList.toggle('masque', masque && texte.value !== ''); voile.scrollTop = voile.scrollHeight; montrerTexte.textContent = masque ? 'Voir ou corriger le texte' : 'Masquer le texte'; montrerTexte.hidden = !texte.value.trim();
     valider.disabled = !vus.length; valider.textContent = vus.length > 1 ? `Ajouter ${vus.length} produits` : vus.length ? 'Ajouter 1 produit' : 'Ajouter';
   }
   function ecouter() {
