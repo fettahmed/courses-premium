@@ -70,3 +70,5 @@ textarea{display:block;width:100%;padding:12px;font:inherit;color:inherit;border
 .dictee ul{margin-top:14px}.reconnu{display:flex;align-items:center;gap:12px;padding:6px 0}.reconnu small{display:block}
 dialog>footer{flex:none;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);border-top:1px solid var(--trait)}dialog>footer button{width:100%;min-height:54px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+dialog.dictee:not(.question){bottom:var(--clavier,0px);height:calc(100dvh - env(safe-area-inset-top) - 20px - var(--clavier,0px))}
+.scene.petite{padding:0 0 12px}.scene.petite .micro{width:60px;height:60px}.scene.petite .micro svg{width:28px;height:28px}

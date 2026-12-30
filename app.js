@@ -155,21 +155,27 @@ function feuilleEnseignes() {
 }
 
 /* ---------- Dictée ---------- */
-const Ecoute = window.SpeechRecognition || window.webkitSpeechRecognition;
+/* Sur iPhone et iPad, la dictée du navigateur peut démarrer sans jamais répondre, surtout hors de Safari : on passe par le micro du clavier. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const Ecoute = !IOS && (window.SpeechRecognition || window.webkitSpeechRecognition);
+const ATTENTE = 8000;
 const PANNES = {
   'not-allowed': "Le micro n'est pas autorisé.", 'service-not-allowed': "La dictée n'est pas disponible ici.", 'audio-capture': 'Aucun micro trouvé.',
   network: 'La dictée a besoin du réseau.', 'no-speech': "Je n'ai rien entendu.", 'language-not-supported': "Le français n'est pas disponible pour la dictée.",
 };
 const SECOURS = ' Touchez la zone de texte et utilisez le micro du clavier, ou écrivez.';
 function feuilleDictee() {
-  let session = null, vus = [];
-  const exclus = new Set(), arreter = () => { const s = session; session = null; try { s?.abort(); } catch { /* déjà arrêtée */ } montrerEtat(); };
-  const f = feuille('Dicter mes courses', { fermer: 'Annuler', classe: 'dictee', apres: () => arreter() });
+  let session = null, vus = [], garde = 0;
+  const exclus = new Set(), arreter = (message) => { const s = session; session = null; clearTimeout(garde); try { s?.abort(); } catch { /* déjà arrêtée */ } montrerEtat(message); };
+  const f = feuille('Dicter mes courses', { fermer: 'Annuler', classe: 'dictee', apres: () => { arreter(); visualViewport?.removeEventListener('resize', caler); visualViewport?.removeEventListener('scroll', caler); } });
   const etat = el('p', { className: 'etat', role: 'status' }), micro = el('button', { type: 'button', className: 'micro', onclick: () => (session ? arreter() : ecouter()) });
   const texte = el('textarea', { rows: 2, placeholder: 'Carrefour, pain, deux laits, Lidl, tomates…', 'aria-label': 'Ce que vous avez dit', maxLength: 2000, autocomplete: 'off', oninput: () => { if (session) arreter(); lire(); } });
   const vu = el('div'), valider = bouton('Ajouter', () => { Dictee.ajouter(d, vus, magasin); const n = vus.length; onglet = 'courses'; garder(); f.fin(); bulle(n > 1 ? `${n} produits ajoutés` : '1 produit ajouté'); }, { className: 'fort' });
+  /* Le clavier recouvre le bas de l'écran : la feuille s'arrête juste au-dessus. */
+  function caler() { const v = visualViewport; f.corps.parentNode.style.setProperty('--clavier', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); }
   function montrerEtat(message) {
     micro.replaceChildren(icone(session ? 'stop' : 'micro')); micro.classList.toggle('ecoute', !!session); micro.setAttribute('aria-label', session ? "Arrêter l'écoute" : 'Parler');
+    if (IOS) { etat.textContent = 'Touchez le micro 🎤 du clavier, puis parlez.'; return; }
     etat.textContent = message || (session ? 'Je vous écoute…' : texte.value ? 'Touchez le micro pour continuer.' : 'Touchez le micro et parlez.');
   }
   function lire() {
@@ -182,17 +188,18 @@ function feuilleDictee() {
     valider.disabled = !vus.length; valider.textContent = vus.length > 1 ? `Ajouter ${vus.length} produits` : vus.length ? 'Ajouter 1 produit' : 'Ajouter';
   }
   function ecouter() {
+    if (IOS) { texte.focus(); montrerEtat(); return; }
     if (!Ecoute) { montrerEtat("Ce navigateur ne propose pas la dictée." + SECOURS); return; }
     const s = new Ecoute(), debut = texte.value.trim(); let panne = '';
     s.lang = 'fr-FR'; s.continuous = true; s.interimResults = true; exclus.clear();
-    s.onresult = (e) => { if (session !== s) return; texte.value = [debut, ...Array.from(e.results, (r) => r[0].transcript.trim())].filter(Boolean).join(', '); lire(); };
+    s.onresult = (e) => { if (session !== s) return; clearTimeout(garde); texte.value = [debut, ...Array.from(e.results, (r) => r[0].transcript.trim())].filter(Boolean).join(', '); lire(); };
     s.onerror = (e) => { panne = e.error === 'aborted' ? '' : (PANNES[e.error] || "La dictée s'est arrêtée.") + SECOURS; };
-    s.onend = () => { if (session !== s) return; session = null; montrerEtat(panne); };
-    session = s;
-    try { s.start(); montrerEtat(); } catch { session = null; montrerEtat("La dictée n'a pas démarré." + SECOURS); }
+    s.onend = () => { if (session !== s) return; session = null; clearTimeout(garde); montrerEtat(panne); };
+    session = s; garde = setTimeout(() => { if (session === s) arreter("Je n'entends rien." + SECOURS); }, ATTENTE);
+    try { s.start(); montrerEtat(); } catch { session = null; clearTimeout(garde); montrerEtat("La dictée n'a pas démarré." + SECOURS); }
   }
-  f.corps.append(el('div', { className: 'scene' }, micro, etat), texte, vu, el('p', { className: 'note' }, "Dites le magasin, puis les produits. La voix est transcrite par le service de dictée du navigateur (Apple ou Google)."));
-  f.corps.after(el('footer', {}, valider)); lire(); ecouter(); if (!session && !etat.textContent) montrerEtat();
+  f.corps.append(el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat), texte, vu, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
+  f.corps.after(el('footer', {}, valider)); lire(); visualViewport?.addEventListener('resize', caler); visualViewport?.addEventListener('scroll', caler); ecouter(); if (!session && !etat.textContent) montrerEtat();
 }
 
 /* ---------- Choisir ou modifier un produit ---------- */
