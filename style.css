@@ -72,3 +72,6 @@ dialog>footer{flex:none;padding:10px 16px calc(env(safe-area-inset-bottom) + 12p
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 dialog.dictee:not(.question){bottom:var(--clavier,0px);height:calc(100dvh - env(safe-area-inset-top) - 20px - var(--clavier,0px))}
 .scene.petite{padding:0 0 12px}.scene.petite .micro{width:60px;height:60px}.scene.petite .micro svg{width:28px;height:28px}
+li:has(>.glissiere){padding:0}.glissiere{position:relative;overflow:hidden;background:#1d5fbf}.dessous{position:absolute;inset:0 auto 0 0;display:grid;place-items:center;width:110px;color:#fff;font-weight:700;opacity:.75}.pret .dessous{opacity:1}
+.dessus{position:relative;padding:4px 4px 4px 14px;background:var(--carte);touch-action:pan-y;transition:transform .2s}.dessus.suit{transition:none;user-select:none;-webkit-user-select:none}
+.carte .segments{margin:0 0 10px}

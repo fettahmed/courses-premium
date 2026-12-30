@@ -106,6 +106,7 @@ function ecranCourses() {
     attendus.length > 0 && el('div', { className: 'avance' }, el('strong', {}, `${pris.length} sur ${attendus.length} dans le chariot`), el('progress', { max: attendus.length, value: pris.length, 'aria-label': 'Produits dans le chariot' })),
     el('div', { className: 'magasin' }, champ('Magasin', choix(optionsEnseigne('Toutes les enseignes'), magasin || '', (v) => { magasin = v || null; try { sessionStorage.setItem('courses-premium.magasin', v); } catch { /* idem */ } afficher(); }, { k: 'Magasin' })),
       boutonIcone('magasin', 'Gérer les enseignes', feuilleEnseignes)),
+    restants.length > 0 && el('p', { className: 'note' }, 'Glissez un produit vers la droite pour changer les grammes, kilos ou litres.'),
     autres > 0 && el('p', { className: 'note' }, autres === 1 ? '1 produit est prévu dans une autre enseigne, indiquée en rouge.' : `${autres} produits sont prévus dans d'autres enseignes, indiquées en rouge.`),
     !liste.length && el('p', { className: 'vide' }, el('strong', {}, 'Rien à acheter'), 'Indiquez ce qui manque dans Placards, prévoyez vos repas dans Menus, ou touchez le micro et dites par exemple « Carrefour, pain, lait ».'),
     ...RAYONS.map((r) => { const l = restants.filter((p) => p.rayon === r.id); return l.length > 0 && blocRayon(r, l.map(ligne)); }),
@@ -127,12 +128,34 @@ function ligneCourse(p, besoins) {
     if (await demander('Enlever de la liste ?', menu ? `« ${p.nom} » est prévu dans un menu : il sera noté « J'en ai ».` : `« ${p.nom} » reste dans vos placards.`, 'Enlever')) { L.retirer(p, menu); changer(); }
   };
   const haut = el('div', { className: 'rang' }, c, boutonIcone('points', 'Plus de choix pour ' + p.nom, () => feuilleActions(p)), boutonIcone('corbeille', 'Enlever ' + p.nom, retirer, 'rouge'));
-  if (p.pris) return haut;
+  if (p.pris) return glissiere(p, haut);
   const vert = !magasin || L.estChoisi(p, magasin);
   const s = choix(optionsEnseigne("N'importe où"), p.enseigne || '', (v) => { p.enseigne = v || null; changer(); }, { className: 'enseigne ' + (vert ? 'vert' : 'rouge'), 'aria-label': 'Enseigne de ' + p.nom, k: 'enseigne ' + p.id });
   const regler = (n) => () => { L.regler(p, n, magasin); changer(); };
   const moins = boutonIcone('moins', 'Moins de ' + p.nom, regler(-1)), plus = boutonIcone('plus', 'Plus de ' + p.nom, regler(1)); moins.disabled = p.nombre <= 0; plus.disabled = p.nombre >= L.MAX;
-  return [haut, el('div', { className: 'rang bas' }, s, el('div', { className: 'nombre' }, moins, el('output', { 'aria-label': `Quantité de ${p.nom} : ${p.nombre}` }, String(p.nombre)), plus))];
+  return glissiere(p, haut, el('div', { className: 'rang bas' }, s, el('div', { className: 'nombre' }, moins, el('output', { 'aria-label': `Quantité de ${p.nom} : ${p.nombre}` }, String(p.nombre)), plus)));
+}
+/* Glisser une ligne vers la droite ouvre sa fiche. Le bouton « ⋯ » mène au même endroit. */
+function glissiere(p, ...contenu) {
+  const dessus = el('div', { className: 'dessus' }, contenu), boite = el('div', { className: 'glissiere' }, el('div', { className: 'dessous', 'aria-hidden': 'true' }, 'Modifier'), dessus), SEUIL = 80;
+  let x0 = null, y0 = 0, dx = 0, glisse = false;
+  const poser = (x) => { dessus.style.transform = x ? `translateX(${x}px)` : ''; boite.classList.toggle('pret', x >= SEUIL); };
+  const lacher = () => { x0 = null; dessus.classList.remove('suit'); poser(0); };
+  dessus.addEventListener('pointerdown', (e) => { glisse = false; if (!e.isPrimary || e.button || e.clientX < 20) return; x0 = e.clientX; y0 = e.clientY; dx = 0; });
+  dessus.addEventListener('pointermove', (e) => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    if (!glisse) {
+      if (Math.abs(e.clientY - y0) > 10 || dx < -10) { x0 = null; return; }
+      if (dx < 10) return;
+      glisse = true; dessus.classList.add('suit'); try { dessus.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ }
+    }
+    poser(Math.min(Math.max(dx, 0), 130));
+  });
+  dessus.addEventListener('pointerup', () => { const oui = x0 !== null && glisse && dx >= SEUIL; lacher(); if (oui) feuilleProduit(p); });
+  dessus.addEventListener('pointercancel', lacher);
+  /* La fin d'un glissement ne doit ni cocher ni enlever le produit. */
+  dessus.addEventListener('click', (e) => { if (glisse) { e.preventDefault(); e.stopPropagation(); glisse = false; } }, true);
+  return boite;
 }
 function feuilleActions(p) {
   const f = feuille(p.nom, { fermer: 'Fermer' });
@@ -223,15 +246,22 @@ function selecteur(titre, estChoisi, basculer, { suppression = false, apres } = 
 function feuilleProduit(p) {
   const v = p || L.produit(''), err = el('p', { className: 'erreur', role: 'alert' });
   let rayon = v.rayon, enseigne = v.enseigne || '', n = v.nombre;
-  const nom = el('input', { value: v.nom, placeholder: 'Nom du produit', autocomplete: 'off', maxLength: 80 }), quantite = el('input', { value: v.quantite, placeholder: 'paquets, 500 g…', autocomplete: 'off', maxLength: 40 });
+  const lue = L.lireQuantite(v.quantite); let unite = lue.unite || (rayon === 'boissons' ? 'L' : rayon === 'fruitsLegumes' ? 'kg' : 'g');
+  const mesure = el('input', { value: lue.mesure, placeholder: '500', inputMode: 'decimal', autocomplete: 'off', maxLength: 7 }), unites = el('div');
+  const montrerUnites = () => remplir(unites, segments(UNITES_MESURE.map((u) => [u, u]), unite, (u) => { unite = u; montrerUnites(); }));
+  const nom = el('input', { value: v.nom, placeholder: 'Nom du produit', autocomplete: 'off', maxLength: 80 }), quantite = el('input', { value: lue.reste, placeholder: 'bio, en promo…', autocomplete: 'off', maxLength: 40 });
   const f = feuille(p ? 'Produit' : 'Nouveau produit', { fermer: 'Annuler', valider: () => {
     if (!nom.value.trim()) { err.textContent = 'Écrivez un nom.'; return; }
     if (existe(nom.value, v.id)) { err.textContent = 'Un produit porte déjà ce nom.'; return; }
-    Object.assign(v, { nom: nom.value.trim(), rayon, enseigne: enseigne || null, nombre: n, quantite: quantite.value.trim() }); if (!p) d.produits.push(v); garder(); f.fin();
+    const m = mesure.value.trim().replace('.', ',');
+    if (m && !/^\d+(,\d+)?$/.test(m)) { err.textContent = 'Poids ou volume : écrivez un nombre, par exemple 500 ou 1,5.'; f.corps.scrollTop = 0; return; }
+    Object.assign(v, { nom: nom.value.trim(), rayon, enseigne: enseigne || null, nombre: n, quantite: L.ecrireQuantite(m, unite, quantite.value.trim()) }); if (!p) d.produits.push(v); garder(); f.fin();
   } });
   const compte = el('output', {}, String(n)), pas = (e) => () => { n = Math.min(Math.max(n + e, 0), L.MAX); compte.textContent = n; };
-  f.corps.append(err, el('div', { className: 'carte' }, champ('Nom', nom), champ('Rayon', choix(optionsRayon, rayon, (x) => { rayon = x; })), champ('Enseigne', choix(optionsEnseigne("N'importe où"), enseigne, (x) => { enseigne = x; }))));
-  if (p) f.corps.append(el('h2', {}, 'Quantité à acheter'), el('div', { className: 'carte' }, el('div', { className: 'champ' }, el('span', {}, 'Nombre'), el('div', { className: 'nombre' }, boutonIcone('moins', 'Moins', pas(-1)), compte, boutonIcone('plus', 'Plus', pas(1)))), champ('Précision', quantite)));
+  const fiche = el('div', { className: 'carte' }, champ('Nom', nom), champ('Rayon', choix(optionsRayon, rayon, (x) => { rayon = x; })), champ('Enseigne', choix(optionsEnseigne("N'importe où"), enseigne, (x) => { enseigne = x; })));
+  f.corps.append(err); montrerUnites();
+  if (p) f.corps.append(el('h2', {}, 'Quantité à acheter'), el('div', { className: 'carte' }, el('div', { className: 'champ' }, el('span', {}, 'Nombre'), el('div', { className: 'nombre' }, boutonIcone('moins', 'Moins', pas(-1)), compte, boutonIcone('plus', 'Plus', pas(1)))), champ('Poids ou volume', mesure), unites, champ('Précision', quantite)), el('h2', {}, 'Produit'));
+  f.corps.append(fiche);
 }
 
 /* ---------- Placards ---------- */

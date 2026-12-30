@@ -6,6 +6,7 @@ const RAYONS = [
   ['boissons', 'Boissons', '💧'], ['surgeles', 'Surgelés', '❄️'], ['hygiene', 'Hygiène', '🧼'], ['entretien', 'Lessive et entretien', '🧺'], ['autres', 'Autres', '📦'],
 ].map(([id, titre, icone]) => ({ id, titre, icone, aliment: !['hygiene', 'entretien', 'autres'].includes(id) }));
 const STOCKS = [['enStock', "J'en ai"], ['bientotFini', 'Bientôt fini'], ['epuise', 'Plus']];
+const UNITES_MESURE = ['g', 'kg', 'ml', 'cl', 'L'];
 const MOMENTS = [['midi', 'Midi'], ['soir', 'Soir']];
 
 const Logique = {
@@ -27,6 +28,9 @@ const Logique = {
   },
   /* Un produit coché reste visible jusqu'à la fin des courses, même si le menu change. */
   estDansListe: (p, besoins) => p.pris || p.aAcheter || (besoins.has(p.id) && p.stock !== 'enStock'),
+  /* « 500 g, bio » ↔ { mesure: '500', unite: 'g', reste: 'bio' }. Un texte libre reste entier dans « reste ». */
+  lireQuantite(t) { const m = /^(\d+(?:[.,]\d+)?) ?(kg|g|cl|ml|l)(?:, ?(.*))?$/i.exec(t.trim()); return m ? { mesure: m[1].replace('.', ','), unite: UNITES_MESURE.find((u) => u.toLowerCase() === m[2].toLowerCase()), reste: m[3] || '' } : { mesure: '', unite: '', reste: t.trim() }; },
+  ecrireQuantite: (mesure, unite, reste) => [mesure && `${mesure} ${unite}`, reste].filter(Boolean).join(', '),
   /* Zéro = rien à acheter, mais le produit reste sur la liste. */
   changerNombre(p, ecart) { p.nombre = Math.min(Math.max(p.nombre + ecart, 0), Logique.MAX); },
   /* Un zéro ne vaut que pour les courses en cours : la fois suivante, on repart de 1. */
