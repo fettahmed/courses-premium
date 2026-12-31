@@ -68,7 +68,7 @@ function remplir(zone, ...contenu) {
 function bulle(texte, action) {
   const b = $('bulle'); b.textContent = texte; (feuilles.at(-1) || document.body).append(b);
   if (action) b.append(el('button', { type: 'button', onclick: action.f }, action.t));
-  b.className = 'vu'; clearTimeout(bulle.m); if (!action) bulle.m = setTimeout(() => { b.className = ''; }, 3000);
+  b.className = 'vu'; clearTimeout(bulle.m); if (!action || action.duree) bulle.m = setTimeout(() => { b.className = ''; }, action?.duree || 3000);
 }
 
 /* ---------- Feuilles et questions ---------- */
@@ -100,7 +100,11 @@ function ecranCourses() {
   const besoins = L.besoins(d), liste = parNom(d.produits.filter((p) => L.estDansListe(p, besoins)));
   const autres = liste.filter((p) => !L.seVoit(p, magasin)).length, pris = liste.filter((p) => p.pris), restants = liste.filter((p) => !p.pris);
   const attendus = liste.filter((p) => p.pris || p.nombre > 0), texte = L.texteAPartager(liste, d.enseignes), ligne = (p) => ligneCourse(p, besoins.get(p.id) || []);
-  const partager = boutonIcone('partager', 'Partager la liste', () => envoyer({ title: 'Liste de courses', text: texte }, 'Liste copiée')); partager.disabled = !texte;
+  const partager = boutonIcone('partager', 'Partager la liste', async () => {
+    if (!await envoyer({ title: 'Liste de courses', text: texte }, 'Liste copiée')) return;
+    const avant = L.viderCompteurs(liste); changer();
+    bulle(navigator.share ? 'Liste partagée, compteurs à 0' : 'Liste copiée, compteurs à 0', { t: 'Annuler', duree: 10000, f: () => { L.remettreCompteurs(d, avant); changer(); bulle('Compteurs rétablis'); } });
+  }); partager.disabled = !texte;
   return [
     entete('Courses', partager, boutonIcone('plus', 'Ajouter un produit', feuilleAjout)),
     attendus.length > 0 && el('div', { className: 'avance' }, el('strong', {}, `${pris.length} sur ${attendus.length} dans le chariot`), el('progress', { max: attendus.length, value: pris.length, 'aria-label': 'Produits dans le chariot' })),
@@ -353,8 +357,9 @@ function feuillePlat(plat, apres) {
 }
 
 /* ---------- Partage, sauvegarde ---------- */
+/* Vrai si l'envoi a eu lieu, faux s'il a été annulé ou a échoué. */
 async function envoyer(quoi, copie) {
-  try { if (navigator.share) await navigator.share(quoi); else { await navigator.clipboard.writeText(quoi.text || quoi.url); bulle(copie); } } catch (e) { if (e.name !== 'AbortError') bulle('Envoi impossible'); }
+  try { if (navigator.share) await navigator.share(quoi); else { await navigator.clipboard.writeText(quoi.text || quoi.url); bulle(copie); } return true; } catch (e) { if (e.name !== 'AbortError') bulle('Envoi impossible'); return false; }
 }
 async function sauvegarder() {
   const f = new File([JSON.stringify(d, null, 1)], `courses-premium-sauvegarde-${L.iso(new Date())}.json`, { type: 'application/json' });

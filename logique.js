@@ -53,6 +53,9 @@ const Logique = {
   declarer(p, stock) { p.stock = stock; p.aAcheter = stock === 'bientotFini' || stock === 'epuise'; if (stock === 'enStock') p.pris = false; Logique.oublierZero(p); },
   /* Fin des courses : le « pris » va au placard, le reste demeure sur la liste. Tous les nombres repassent à zéro. */
   terminer(produits) { for (const p of produits) { if (p.pris) { p.stock = 'enStock'; p.aAcheter = false; p.pris = false; } p.nombre = 0; } },
+  /* Liste partagée : tous les compteurs repassent à zéro, les produits restent. Rend de quoi annuler. */
+  viderCompteurs(produits) { const avant = produits.map((p) => [p.id, p.nombre]); for (const p of produits) p.nombre = 0; return avant; },
+  remettreCompteurs(d, avant) { for (const [id, n] of avant) { const p = d.produits.find((x) => x.id === id); if (p && p.nombre === 0) p.nombre = n; } },
   supprimerProduit(d, id) { d.produits = d.produits.filter((p) => p.id !== id); for (const x of d.plats) x.ingredients = x.ingredients.filter((i) => i !== id); },
   supprimerEnseigne(d, id) { d.enseignes = d.enseignes.filter((e) => e.id !== id); for (const p of d.produits) if (p.enseigne === id) p.enseigne = null; },
   supprimerPlat(d, id) { d.plats = d.plats.filter((x) => x.id !== id); d.repas = d.repas.filter((r) => r.plat !== id); },
