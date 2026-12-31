@@ -33,7 +33,7 @@ const Logique = {
   ecrireQuantite: (mesure, unite, reste) => [mesure && `${mesure} ${unite}${unite === 'pack' && Number(mesure) > 1 ? 's' : ''}`, reste].filter(Boolean).join(', '),
   /* Zéro = rien à acheter, mais le produit reste sur la liste. */
   changerNombre(p, ecart) { p.nombre = Math.min(Math.max(p.nombre + ecart, 0), Logique.MAX); },
-  /* Un zéro ne vaut que pour les courses en cours : la fois suivante, on repart de 1. */
+  /* Un produit rangé à zéro repart de 1 quand il est de nouveau demandé. */
   oublierZero(p) { if (p.nombre === 0) p.nombre = 1; },
   /* Vert : le produit s'achète dans le magasin choisi, et il en faut au moins un. */
   estChoisi: (p, enseigne) => p.enseigne === enseigne && p.nombre > 0,
@@ -51,8 +51,8 @@ const Logique = {
   retirer(p, reclameParMenu) { if (reclameParMenu) p.stock = 'enStock'; p.aAcheter = false; p.pris = false; Logique.oublierZero(p); },
   /* Réponse donnée dans les placards : ce qui manque part sur la liste. */
   declarer(p, stock) { p.stock = stock; p.aAcheter = stock === 'bientotFini' || stock === 'epuise'; if (stock === 'enStock') p.pris = false; Logique.oublierZero(p); },
-  /* Fin des courses : le « pris » va au placard, le reste demeure sur la liste. */
-  terminer(produits) { for (const p of produits) if (p.pris) { p.stock = 'enStock'; p.aAcheter = false; p.pris = false; Logique.oublierZero(p); } },
+  /* Fin des courses : le « pris » va au placard, le reste demeure sur la liste. Tous les nombres repassent à zéro. */
+  terminer(produits) { for (const p of produits) { if (p.pris) { p.stock = 'enStock'; p.aAcheter = false; p.pris = false; } p.nombre = 0; } },
   supprimerProduit(d, id) { d.produits = d.produits.filter((p) => p.id !== id); for (const x of d.plats) x.ingredients = x.ingredients.filter((i) => i !== id); },
   supprimerEnseigne(d, id) { d.enseignes = d.enseignes.filter((e) => e.id !== id); for (const p of d.produits) if (p.enseigne === id) p.enseigne = null; },
   supprimerPlat(d, id) { d.plats = d.plats.filter((x) => x.id !== id); d.repas = d.repas.filter((r) => r.plat !== id); },

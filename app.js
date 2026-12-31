@@ -112,7 +112,7 @@ function ecranCourses() {
     ...RAYONS.map((r) => { const l = restants.filter((p) => p.rayon === r.id); return l.length > 0 && blocRayon(r, l.map(ligne)); }),
     pris.length > 0 && bloc('Déjà pris', pris.map(ligne), 'pris'),
     pris.length > 0 && el('div', { className: 'fin' }, bouton("J'ai fini mes courses", async () => {
-      const m = "Ils seront notés « J'en ai »." + (restants.length ? ` Les produits non pris restent sur la liste (${restants.length}).` : '');
+      const m = "Ils seront notés « J'en ai »." + (restants.length ? ` Les produits non pris restent sur la liste (${restants.length}), avec une quantité remise à 0.` : '');
       if (await demander('Ranger les produits pris ?', m, 'Ranger dans mes placards', false)) { L.terminer(liste); changer(); }
     }, { className: 'fort' })),
   ];
@@ -326,7 +326,7 @@ function feuilleRepas(r, plat) {
   const f = feuille(plat.nom), liste = el('div');
   const montrer = () => { const l = parNom(d.produits.filter((p) => plat.ingredients.includes(p.id))); remplir(liste, l.length > 0 && bloc('Que vous reste-t-il ?', l.map((p) => [el('div', { className: 'rang' }, el('b', { className: 'texte' }, p.nom)),
     /* Ici on ne force pas l'achat : seul un menu à venir le réclamera. */
-    boutonsStock(p, (s) => { p.stock = s; if (s === 'enStock') { p.aAcheter = false; p.pris = false; } garder(); montrer(); })]))); };
+    boutonsStock(p, (s) => { p.stock = s; if (s === 'enStock') { p.aAcheter = false; p.pris = false; } else L.oublierZero(p); garder(); montrer(); })]))); };
   f.corps.append(liste, el('p', { className: 'note' }, "À mettre à jour après le repas. Ce qui manque sera acheté si un repas à venir en a besoin."), bouton('Retirer du menu', async () => {
     if (await demander('Retirer ce repas du menu ?', "Le plat reste enregistré dans l'onglet Plats.", 'Retirer')) { d.repas = d.repas.filter((x) => x !== r); garder(); f.fin(); }
   }, { className: 'large danger' })); montrer();
