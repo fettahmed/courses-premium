@@ -62,7 +62,9 @@ const existe = (nom, saufId) => d.produits.some((p) => p.id !== saufId && L.norm
 function remplir(zone, ...contenu) {
   const k = zone.contains(document.activeElement) ? document.activeElement.dataset.k : null;
   zone.replaceChildren(...contenu.flat().filter(Boolean));
-  if (k) zone.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  const suite = k && zone.querySelector(`[data-k="${CSS.escape(k)}"]`);
+  /* Sur un téléphone, remettre le curseur sur un menu déroulant le rouvre : il fallait choisir deux fois. */
+  if (suite && !(suite.tagName === 'SELECT' && matchMedia('(pointer:coarse)').matches)) suite.focus({ preventScroll: true });
 }
 
 function bulle(texte, action) {
