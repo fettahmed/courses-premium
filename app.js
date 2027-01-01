@@ -204,14 +204,17 @@ function feuilleDictee() {
   const etat = el('p', { className: 'etat', role: 'status' }), micro = el('button', { type: 'button', className: 'micro', onclick: () => (session ? arreter() : ecouter()) });
   const texte = el('textarea', { rows: 2, placeholder: 'Carrefour, pain, deux laits, Lidl, tomates…', 'aria-label': 'Ce que vous avez dit', maxLength: 20000, autocomplete: 'off', oninput: () => { if (session) arreter(); lire(); } });
   /* Les conversations autour du téléphone ne s'affichent pas : le texte entendu est masqué, seuls les produits reconnus se voient. */
-  let masque = IOS || !!Ecoute;
+  let masque = IOS || !!Ecoute, clavier = false;
   const voile = el('p', { className: 'voile', 'aria-hidden': 'true' }, ''), saisie = el('div', { className: 'saisie' }, texte, voile);
   const montrerTexte = bouton('', () => { masque = !masque; lire(); if (!masque) texte.focus(); });
+  /* Écrire au lieu de parler : on coupe l'écoute, le texte tapé reste visible. Le curseur est posé pendant l'appui, sinon l'iPhone n'ouvre pas le clavier. */
+  const ecrire = bouton('⌨️ Écrire au clavier', () => { clavier = true; masque = false; arreter(); lire(); texte.blur(); texte.focus(); });
   const vu = el('div'), valider = bouton('Ajouter', () => { Dictee.ajouter(d, vus, magasin); const n = vus.length; onglet = 'courses'; garder(); f.fin(); bulle(n > 1 ? `${n} produits ajoutés` : '1 produit ajouté'); }, { className: 'fort' });
   /* Le clavier recouvre le bas de l'écran : la feuille s'arrête juste au-dessus. */
   function caler() { const v = visualViewport; f.corps.parentNode.style.setProperty('--clavier', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); }
   function montrerEtat(message) {
     micro.replaceChildren(icone(session ? 'stop' : 'micro')); micro.classList.toggle('ecoute', !!session); micro.setAttribute('aria-label', session ? "Arrêter l'écoute" : 'Parler');
+    if (clavier && !session && !message) { etat.textContent = 'Écrivez vos courses.'; return; }
     if (IOS) { etat.textContent = 'Touchez le micro 🎤 du clavier, puis parlez.'; return; }
     etat.textContent = message || (session ? 'Je vous écoute…' : texte.value ? 'Touchez le micro pour continuer.' : 'Touchez le micro et parlez.');
   }
@@ -233,6 +236,7 @@ function feuilleDictee() {
     valider.disabled = !vus.length; valider.textContent = vus.length > 1 ? `Ajouter ${vus.length} produits` : vus.length ? 'Ajouter 1 produit' : 'Ajouter';
   }
   function ecouter() {
+    if (clavier) { clavier = false; masque = IOS || !!Ecoute; lire(); }
     if (IOS) { texte.focus(); montrerEtat(); return; }
     if (!Ecoute) { montrerEtat("Ce navigateur ne propose pas la dictée." + SECOURS); return; }
     const s = new Ecoute(), debut = texte.value.trim(); let panne = '';
@@ -243,7 +247,7 @@ function feuilleDictee() {
     session = s; garde = setTimeout(() => { if (session === s) arreter("Je n'entends rien." + SECOURS); }, ATTENTE);
     try { s.start(); montrerEtat(); } catch { session = null; clearTimeout(garde); montrerEtat("La dictée n'a pas démarré." + SECOURS); }
   }
-  f.corps.append(el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat), saisie, vu, montrerTexte, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
+  f.corps.append(el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat, ecrire), saisie, vu, montrerTexte, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
   f.corps.after(el('footer', {}, valider)); lire(); visualViewport?.addEventListener('resize', caler); visualViewport?.addEventListener('scroll', caler); ecouter(); if (!session && !etat.textContent) montrerEtat();
 }
 
