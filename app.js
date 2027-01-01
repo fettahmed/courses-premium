@@ -208,13 +208,24 @@ function feuilleDictee() {
   const voile = el('p', { className: 'voile', 'aria-hidden': 'true' }, ''), saisie = el('div', { className: 'saisie' }, texte, voile);
   const montrerTexte = bouton('', () => { masque = !masque; lire(); if (!masque) texte.focus(); });
   /* Écrire au lieu de parler : on coupe l'écoute, le texte tapé reste visible. Le curseur est posé pendant l'appui, sinon l'iPhone n'ouvre pas le clavier. */
-  const ecrire = bouton('⌨️ Écrire au clavier', () => { clavier = true; masque = false; arreter(); lire(); texte.blur(); texte.focus(); });
+  const ecrire = bouton('⌨️ Écrire au clavier', () => { clavier = true; masque = false; scene.classList.add('petite'); arreter(); lire(); texte.blur(); texte.focus(); });
+  /* Au clavier, les produits sont proposés dès la première lettre. Un appui complète le mot, sans fermer le clavier. */
+  const propositions = el('div', { className: 'propositions', role: 'group', 'aria-label': 'Propositions', onmousedown: (e) => e.preventDefault() });
+  function proposer() {
+    const fin = texte.selectionStart ?? texte.value.length, { debut, noms } = masque || session ? { noms: [] } : Dictee.suggerer(texte.value.slice(0, fin), d);
+    propositions.replaceChildren(...noms.map((nom) => bouton(nom, () => {
+      const avant = texte.value.slice(0, debut) + nom + ', ', v = Dictee.index(d).get(Dictee.cle(nom));
+      texte.value = avant + texte.value.slice(fin).replace(/^[\s,]+/, ''); exclus.delete(v?.id || Dictee.cle(nom));
+      texte.focus(); texte.setSelectionRange(avant.length, avant.length); lire();
+    })));
+    propositions.hidden = !noms.length; return noms.length > 0;
+  }
   const vu = el('div'), valider = bouton('Ajouter', () => { Dictee.ajouter(d, vus, magasin); const n = vus.length; onglet = 'courses'; garder(); f.fin(); bulle(n > 1 ? `${n} produits ajoutés` : '1 produit ajouté'); }, { className: 'fort' });
   /* Le clavier recouvre le bas de l'écran : la feuille s'arrête juste au-dessus. */
   function caler() { const v = visualViewport; f.corps.parentNode.style.setProperty('--clavier', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); }
   function montrerEtat(message) {
     micro.replaceChildren(icone(session ? 'stop' : 'micro')); micro.classList.toggle('ecoute', !!session); micro.setAttribute('aria-label', session ? "Arrêter l'écoute" : 'Parler');
-    if (clavier && !session && !message) { etat.textContent = 'Écrivez vos courses.'; return; }
+    if (clavier && !session && !message) { etat.textContent = 'Écrivez les premières lettres.'; return; }
     if (IOS) { etat.textContent = 'Touchez le micro 🎤 du clavier, puis parlez.'; return; }
     etat.textContent = message || (session ? 'Je vous écoute…' : texte.value ? 'Touchez le micro pour continuer.' : 'Touchez le micro et parlez.');
   }
@@ -226,17 +237,17 @@ function feuilleDictee() {
     return [...groupes].map(([m, l]) => (m ? m + ' : ' : '') + (l.join(', ') || '…')).join(' · ') || 'Dites un magasin ou un produit…';
   }
   function lire() {
-    const r = Dictee.analyser(texte.value, d); vus = r.articles.filter((a) => !exclus.has(a.cle));
+    const r = Dictee.analyser(texte.value, d), enCours = proposer(); vus = r.articles.filter((a) => !exclus.has(a.cle));
     remplir(vu, vus.length > 0 && el('ul', {}, vus.map((a) => { const x = RAYONS.find((y) => y.id === a.rayon), lieu = a.enseigne?.nom || (magasin && !d.produits.find((p) => p.id === a.id)?.enseigne ? nomEnseigne(magasin) : '');
       return el('li', { className: 'rang' }, el('div', { className: 'reconnu' }, pastille(x), el('span', {}, el('span', { className: 'nom' }, a.nom + (a.quantite ? `, ${a.quantite}` : a.nombre > 1 ? ` × ${a.nombre}` : '')), el('small', {}, x.titre + (lieu ? ' · ' + lieu : '')))),
         boutonIcone('corbeille', 'Ne pas ajouter ' + a.nom, () => { exclus.add(a.cle); lire(); }, 'rouge')); })),
-      texte.value.trim() && !vus.length && el('p', { className: 'note' }, 'Aucun produit reconnu pour le moment.'),
-      !masque && r.ignores.length > 0 && el('p', { className: 'note' }, 'Mots ignorés : ' + r.ignores.join(', ')));
+      texte.value.trim() && !vus.length && !enCours && el('p', { className: 'note' }, 'Aucun produit reconnu pour le moment.'),
+      !masque && !enCours && r.ignores.length > 0 && el('p', { className: 'note' }, 'Mots ignorés : ' + r.ignores.join(', ')));
     voile.textContent = resume(r.magasin); saisie.classList.toggle('masque', masque && texte.value !== ''); voile.scrollTop = voile.scrollHeight; montrerTexte.textContent = masque ? 'Voir ou corriger le texte' : 'Masquer le texte'; montrerTexte.hidden = !texte.value.trim();
     valider.disabled = !vus.length; valider.textContent = vus.length > 1 ? `Ajouter ${vus.length} produits` : vus.length ? 'Ajouter 1 produit' : 'Ajouter';
   }
   function ecouter() {
-    if (clavier) { clavier = false; masque = IOS || !!Ecoute; lire(); }
+    if (clavier) { clavier = false; masque = IOS || !!Ecoute; scene.classList.toggle('petite', IOS); lire(); }
     if (IOS) { texte.focus(); montrerEtat(); return; }
     if (!Ecoute) { montrerEtat("Ce navigateur ne propose pas la dictée." + SECOURS); return; }
     const s = new Ecoute(), debut = texte.value.trim(); let panne = '';
@@ -247,7 +258,8 @@ function feuilleDictee() {
     session = s; garde = setTimeout(() => { if (session === s) arreter("Je n'entends rien." + SECOURS); }, ATTENTE);
     try { s.start(); montrerEtat(); } catch { session = null; clearTimeout(garde); montrerEtat("La dictée n'a pas démarré." + SECOURS); }
   }
-  f.corps.append(el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat, ecrire), saisie, vu, montrerTexte, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
+  const scene = el('div', { className: IOS ? 'scene petite' : 'scene' }, micro, etat, ecrire);
+  f.corps.append(scene, saisie, propositions, vu, montrerTexte, el('p', { className: 'note' }, "Dites le magasin, puis les produits." + (IOS ? '' : ' La voix est transcrite par le service de dictée du navigateur (Apple ou Google).')));
   f.corps.after(el('footer', {}, valider)); lire(); visualViewport?.addEventListener('resize', caler); visualViewport?.addEventListener('scroll', caler); ecouter(); if (!session && !etat.textContent) montrerEtat();
 }
 

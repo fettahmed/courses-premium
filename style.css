@@ -81,3 +81,5 @@ li:has(>.glissiere){padding:0}.glissiere{position:relative;overflow:hidden;backg
 .carte .segments button{flex:1 1 auto;padding:6px 2px;overflow-wrap:normal}
 .saisie{position:relative}.voile{display:none}.masque textarea{position:absolute;inset:0;height:100%;max-height:none;field-sizing:fixed;overflow:hidden;color:transparent;-webkit-text-fill-color:transparent;caret-color:transparent}.masque textarea::selection{background:transparent}
 .masque .voile{display:block;position:relative;z-index:1;margin:0;padding:13px;min-height:52px;max-height:30vh;overflow:hidden;overflow-wrap:anywhere;pointer-events:none}.saisie~button{margin-top:12px}.dictee [hidden]{display:none}
+
+.propositions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.propositions button{border-color:var(--c);color:var(--c);border-radius:24px}

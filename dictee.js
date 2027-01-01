@@ -76,6 +76,33 @@ const Dictee = {
     return { articles: [...uniques.values()], magasin, ignores: [...new Set(ignores)] };
   },
 
+  /* Début de mot tapé au clavier → { debut, noms } : où commence ce qui est à compléter, et les noms possibles, ceux de l'utilisateur d'abord. */
+  suggerer(texte, d, max = 6) {
+    const decouper = (t) => Logique.normaliser(t).split(/[^a-z0-9]+/).filter(Boolean);
+    const zone = texte.slice(Math.max(...[',', ';', '\n'].map((c) => texte.lastIndexOf(c))) + 1), base = texte.length - zone.length;
+    const departs = [...zone.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => base + m.index).slice(-5);
+    if (!departs.length) return { debut: texte.length, noms: [] };
+    const index = Dictee.index(d), connus = [];
+    const noter = (nom, rang) => { const mots = decouper(nom), v = index.get(Dictee.cle(nom)); if (mots.length && v && v.type !== 'rayon') connus.push({ nom: v.nom, mots, rang }); };
+    for (const x of [...d.produits, ...d.enseignes]) noter(x.nom, 0);
+    for (const l of [...Object.values(LEXIQUE).flat(), ...LEXIQUE_ENSEIGNES]) for (const n of l.split('|')) noter(n, 1);
+    const egal = (a, b) => Dictee.racine(a) === Dictee.racine(b);
+    const commence = (nom, tape) => nom.startsWith(tape) || (tape.length > 3 && Dictee.racine(nom).startsWith(Dictee.racine(tape)));
+    const suit = (mots, tapes, i) => i + tapes.length <= mots.length && tapes.every((t, j) => (j === tapes.length - 1 ? commence(mots[i + j], t) : egal(mots[i + j], t)));
+    /* Le plus long d'abord : « pain com » → Pain complet, mais « pain tom » → Tomates. */
+    for (const debut of departs) {
+      const bout = texte.slice(debut), tapes = decouper(bout), deja = index.get(Dictee.cle(bout))?.nom, notes = new Map();
+      if (!tapes.length) continue;
+      for (const c of connus) {
+        const note = suit(c.mots, tapes, 0) ? c.rang : tapes.join('').length > 2 && c.mots.some((_, i) => i && suit(c.mots, tapes, i)) ? 2 + c.rang : -1;
+        if (note >= 0 && c.nom !== deja) notes.set(c.nom, Math.min(note, notes.get(c.nom) ?? 9));
+      }
+      if (notes.size) return { debut, noms: [...notes].sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || Logique.trier(a[0], b[0])).slice(0, max).map((x) => x[0]) };
+      if (deja) break;
+    }
+    return { debut: texte.length, noms: [] };
+  },
+
   /* Met les articles sur la liste. Crée les produits et enseignes qui manquent. */
   ajouter(d, articles, magasin) {
     for (const a of articles) {
